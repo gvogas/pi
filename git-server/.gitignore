@@ -1,0 +1,4 @@
+# Service data and secrets: never committed
+data/
+secrets/
+.env

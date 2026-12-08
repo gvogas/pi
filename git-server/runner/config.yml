@@ -1,0 +1,26 @@
+# Forgejo runner settings. Full reference: `forgejo-runner generate-config`.
+log:
+  level: info
+
+runner:
+  file: /data/state/.runner     # registration (made by scripts/register-runner.sh)
+  capacity: 1                   # one job at a time: the Pi has 4 cores and an SD card
+  timeout: 1h
+  # runs-on label -> image. Jobs say `runs-on: docker` (or ubuntu-latest, for workflows copied from GitHub).
+  labels:
+    - "docker:docker://node:22.23.5-bookworm"
+    - "ubuntu-latest:docker://node:22.23.5-bookworm"
+
+cache:
+  enabled: true
+  dir: /data/state/cache
+
+container:
+  network: ""            # the dind daemon's default bridge
+  privileged: false      # jobs are never privileged
+  docker_host: "-"       # don't mount any Docker socket into jobs
+  force_pull: false
+  valid_volumes: []
+  # Job containers live inside the CI Docker daemon and can't use Docker's DNS, so they are told
+  # where Forgejo is (its fixed address on the ci network, compose.yml).
+  options: "--add-host=forgejo:172.30.10.10"

@@ -1,0 +1,6 @@
+# Data and secrets: never committed
+data/
+secrets/
+.env
+__pycache__/
+*.pyc

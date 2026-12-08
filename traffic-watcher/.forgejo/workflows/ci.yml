@@ -1,0 +1,24 @@
+# Unit tests on every push, on the Pi's own Forgejo runner.
+# The job runs in the same Python image as the watcher. That image has no Node, so
+# actions/checkout can't run; the repo is fetched with plain git instead.
+name: ci
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: docker
+    container:
+      image: python:3.13.18-slim-trixie
+    steps:
+      - name: Check out
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+          git init -q .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git -c http.extraHeader="Authorization: token ${{ github.token }}" fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - name: Install
+        run: pip install -q --root-user-action=ignore -r requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Byte-compile
+        run: python -m compileall -q watcher

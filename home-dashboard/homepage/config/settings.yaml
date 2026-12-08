@@ -1,0 +1,24 @@
+# https://gethomepage.dev/configs/settings/
+title: Home lab
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+disableUpdateCheck: true
+layout:
+  Dashboard:
+    style: row
+    columns: 3
+  Network:
+    style: row
+    columns: 3
+  Home lab:
+    style: row
+    columns: 3
+  Code:
+    style: row
+    columns: 3
+  Home:
+    style: row
+    columns: 3

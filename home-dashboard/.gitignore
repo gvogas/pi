@@ -1,0 +1,6 @@
+# Service data and secrets: never committed
+data/
+secrets/
+.env
+# Written by Homepage at runtime
+homepage/config/logs/

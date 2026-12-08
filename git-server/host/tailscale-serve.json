@@ -1,0 +1,89 @@
+{
+  "TCP": {
+    "2222": {
+      "TCPForward": "127.0.0.1:2222"
+    },
+    "443": {
+      "HTTPS": true
+    },
+    "8443": {
+      "HTTPS": true
+    },
+    "8444": {
+      "HTTPS": true
+    },
+    "8445": {
+      "HTTPS": true
+    },
+    "8446": {
+      "HTTPS": true
+    },
+    "8447": {
+      "HTTPS": true
+    },
+    "8448": {
+      "HTTPS": true
+    },
+    "8449": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "raspberrypi.taild01a7f.ts.net:443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:3001"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:8090"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8444": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:8081"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8445": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:8123"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8446": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:3002"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8447": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:3000"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8448": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:3003"
+        }
+      }
+    },
+    "raspberrypi.taild01a7f.ts.net:8449": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:9101"
+        }
+      }
+    }
+  }
+}

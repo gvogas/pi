@@ -1,0 +1,16 @@
+# Runs on the Pi's own runner for every push.
+name: ci
+on: [push, workflow_dispatch]
+jobs:
+  hello:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Where am I?
+        run: |
+          echo "Running on $(uname -m), $(nproc) cores"
+          cat /etc/os-release | head -2
+          ls -la
+      - name: A tiny test
+        run: |
+          test -f README.md && echo "README found: tests pass"

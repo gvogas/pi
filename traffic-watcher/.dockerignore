@@ -1,0 +1,7 @@
+.git
+data
+secrets
+tests
+.forgejo
+*.md
+__pycache__

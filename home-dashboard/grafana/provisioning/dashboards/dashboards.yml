@@ -1,0 +1,10 @@
+# Loads every .json in grafana/dashboards/. Edits made in the UI are kept until restart;
+# to keep one, export it from Grafana and save it over the file.
+apiVersion: 1
+providers:
+  - name: files
+    folder: Home lab
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana-dashboards

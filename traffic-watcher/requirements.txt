@@ -1,0 +1,2 @@
+scapy==2.8.0
+prometheus-client==0.26.0

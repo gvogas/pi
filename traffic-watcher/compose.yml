@@ -1,0 +1,55 @@
+# Traffic watcher: who on the Pi (the host or a container) talks to what, from the packets
+# themselves, DNS answers seen on the wire, Tailscale and Pi-hole.
+#   sudo docker compose up -d --build     start / apply changes (rebuilds the image)
+#   sudo docker compose logs -f
+# Web page + /metrics on 127.0.0.1:9101 (tailnet: https://raspberrypi.taild01a7f.ts.net:8449)
+# and on 172.17.0.1:9101 for Prometheus (containers only).
+name: traffic-watcher
+
+services:
+  watcher:
+    build: .
+    image: local/traffic-watcher:0.3.0
+    container_name: traffic-watcher
+    restart: unless-stopped
+    # The host's network: the only way to see the Pi's real interfaces and Docker bridges.
+    network_mode: host
+    # Root inside the container, but with every capability dropped except NET_RAW (packet
+    # capture) and DAC_READ_SEARCH (to read the secret files, which belong to george, mode 600).
+    # The group (1000) lets it write data/ (setgid, group-writable).
+    user: "0:1000"
+    cap_drop: [ALL]
+    cap_add: [NET_RAW, DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      TZ: ${TZ}
+      HOME: /tmp                # Scapy keeps a small cache in $HOME; the rest is read-only
+      PI_NAME: raspberrypi
+      LISTEN: 127.0.0.1:9101,172.17.0.1:9101
+      DB_PATH: /data/traffic.db
+      LEARNING_HOURS: "24"      # the first day's destinations count as normal
+      RETENTION_DAYS: "30"
+      PIHOLE_URL: http://127.0.0.1:8081
+      PIHOLE_PASSWORD_FILE: /run/secrets/pihole_password
+      # Push "X talked to Y for the first time" to the phone (after the learning day)
+      NOTIFY_NEW_DESTINATIONS: "false"
+      NTFY_URL: http://127.0.0.1:8090/bureau-alerts
+      NTFY_TOKEN_FILE: /run/secrets/ntfy_token
+    secrets: [pihole_password, ntfy_token]
+    volumes:
+      - ./data:/data
+      # Container names: read from Docker's own files, read-only (no Docker API access)
+      - /var/lib/docker/containers:/docker/containers:ro
+      # Tailscale peer names (status only)
+      - /var/run/tailscale/tailscaled.sock:/run/tailscale/tailscaled.sock
+    mem_limit: 256m
+    cpus: 1.0
+
+secrets:
+  # Shared with ~/homelab, not copied
+  pihole_password:
+    file: ${HOMELAB_SECRETS}/pihole-admin-password
+  ntfy_token:
+    file: ${HOMELAB_SECRETS}/ntfy-token

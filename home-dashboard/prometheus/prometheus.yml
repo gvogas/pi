@@ -1,0 +1,38 @@
+# What Prometheus collects. Reload after editing: curl -X POST http://127.0.0.1:9090/-/reload
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # The Pi itself (node-exporter on the host network, docker0 address)
+  - job_name: node
+    static_configs:
+      - targets: ["host.docker.internal:9100"]
+        labels:
+          instance: raspberrypi
+
+  # Each container
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # Uptime Kuma's monitors (up/down, response time), read with its read-only API key
+  - job_name: uptime-kuma
+    static_configs:
+      - targets: ["uptime-kuma:3001"]
+    basic_auth:
+      username: ""
+      password_file: /run/secrets/kuma_api_key
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+
+  # Traffic watcher (~/Desktop/pi-projects/traffic-watcher), host network on 172.17.0.1
+  - job_name: traffic-watcher
+    static_configs:
+      - targets: ["host.docker.internal:9101"]

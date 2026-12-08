@@ -1,0 +1,91 @@
+# Git server and CI: Forgejo (a GitHub-like site, with Actions) and a Forgejo Actions runner
+# whose jobs run inside their own Docker daemon (Docker-in-Docker), never the Pi's.
+#   sudo docker compose up -d        start / apply changes
+#   sudo docker compose ps           what is running
+# Forgejo listens on 127.0.0.1 only; the tailnet reaches it through `tailscale serve`:
+#   web  https://raspberrypi.taild01a7f.ts.net:8448
+#   ssh  ssh://git@raspberrypi.taild01a7f.ts.net:2222/<owner>/<repo>.git
+name: git-server
+
+services:
+  forgejo:
+    image: code.forgejo.org/forgejo/forgejo:17.0.2-rootless
+    container_name: forgejo
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      TZ: ${TZ}
+      # Settings go in app.ini through FORGEJO__<section>__<KEY>
+      FORGEJO__server__DOMAIN: raspberrypi.taild01a7f.ts.net
+      FORGEJO__server__ROOT_URL: https://raspberrypi.taild01a7f.ts.net:8448/
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__START_SSH_SERVER: "true"     # Forgejo's own SSH server (no OpenSSH in the container)
+      FORGEJO__server__SSH_DOMAIN: raspberrypi.taild01a7f.ts.net
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__server__LFS_START_SERVER: "true"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__security__INSTALL_LOCK: "true"       # no web installer: configured here
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__repository__DEFAULT_BRANCH: main
+      FORGEJO__actions__ENABLED: "true"
+      FORGEJO__actions__DEFAULT_ACTIONS_URL: https://data.forgejo.org
+      FORGEJO__mailer__ENABLED: "false"
+      FORGEJO__cron__ENABLED: "true"
+      FORGEJO__cron_0X2E_update_checker__ENABLED: "false"
+      FORGEJO__log__LEVEL: Warn
+    ports:
+      - "127.0.0.1:3003:3000"   # web
+      - "172.17.0.1:3003:3000"  # web, for other containers only (the dashboard's status check)
+      - "127.0.0.1:2222:2222"   # ssh
+    volumes:
+      - ./data/forgejo/data:/var/lib/gitea
+      - ./data/forgejo/config:/etc/gitea
+    networks:
+      default: {}
+      ci:
+        ipv4_address: 172.30.10.10   # fixed: CI job containers reach it as "forgejo" (runner/config.yml)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/healthz || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # The Docker daemon that CI jobs run in. Privileged (Docker-in-Docker needs it), but jobs
+  # themselves are ordinary unprivileged containers inside it and can't see the Pi's containers.
+  # Reachable only from the runner, on the internal `ci` network, without TLS.
+  dind:
+    image: docker:29.10.0-dind
+    container_name: forgejo-dind
+    restart: unless-stopped
+    privileged: true
+    command: ["dockerd", "-H", "tcp://0.0.0.0:2375", "--tls=false"]
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    volumes:
+      - ./data/dind:/var/lib/docker
+    networks: [ci]
+
+  runner:
+    image: code.forgejo.org/forgejo/runner:13.2.2
+    container_name: forgejo-runner
+    restart: unless-stopped
+    user: "1000:1000"
+    depends_on: [forgejo, dind]
+    environment:
+      DOCKER_HOST: tcp://dind:2375
+    command: ["forgejo-runner", "daemon", "--config", "/data/config.yml"]
+    volumes:
+      - ./runner/config.yml:/data/config.yml:ro
+      - ./data/runner:/data/state
+    networks: [ci, default]
+
+networks:
+  # Forgejo, the CI Docker daemon and the runner. Jobs need the internet (actions, packages).
+  ci:
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24

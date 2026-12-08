@@ -1,0 +1,16 @@
+# Top bar. "resources" reads the Pi's CPU, memory, temperature and disk from inside the container.
+- resources:
+    cpu: true
+    memory: true
+    cputemp: true
+    tempmin: 30
+    tempmax: 85
+    units: metric
+    uptime: true
+    disk: /
+- datetime:
+    text_size: md
+    format:
+      dateStyle: medium
+      timeStyle: short
+      hour12: false

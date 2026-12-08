@@ -1,0 +1,131 @@
+# Home server dashboard: a start page (Homepage) plus metrics and graphs
+# (Prometheus, node-exporter, cAdvisor, Grafana) for the Pi and its containers.
+#   docker compose up -d        start / apply changes
+#   docker compose ps           what is running
+# Everything listens on 127.0.0.1 only; the tailnet reaches it through `tailscale serve`
+# (see README). Data goes in data/<name>/ (git-ignored), secrets in secrets/.
+name: dashboard
+
+services:
+  # Start page with links and live status for every service.
+  # https://raspberrypi.taild01a7f.ts.net:8446
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.9.1
+    container_name: homepage
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      PUID: "1000"
+      PGID: "1000"
+      HOMEPAGE_ALLOWED_HOSTS: raspberrypi.taild01a7f.ts.net:8446,127.0.0.1:3002,localhost:3002
+      HOMEPAGE_FILE_PIHOLE_PASSWORD: /run/secrets/pihole_password
+    secrets: [pihole_password]
+    ports:
+      - "127.0.0.1:3002:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 172.17.0.1: Forgejo's status check
+    volumes:
+      - ./homepage/config:/app/config
+    networks: [default, homelab]
+
+  # Time-series database: scrapes every target every 30 s, keeps 15 days or 1 GB at most
+  # (the SD card is small and wears out with constant writes).
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    restart: unless-stopped
+    user: "1000:1000"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 172.17.0.1, where node-exporter listens
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./data/prometheus:/prometheus
+    secrets: [kuma_api_key]
+    networks: [default, homelab]
+
+  # The Pi's own metrics: CPU, temperature, memory, disk, network. Needs the host's network
+  # to see its real interfaces, so it listens on the docker0 address (172.17.0.1): reachable
+  # by containers, not by the LAN or the tailnet.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=172.17.0.1:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+
+  # Per-container CPU, network and disk I/O. It reads the Docker socket to name containers,
+  # which makes it as powerful as root: it has no published port and only Prometheus talks to it.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    container_name: cadvisor
+    restart: unless-stopped
+    command:
+      - --housekeeping_interval=30s
+      - --docker_only=true
+      - --store_container_labels=false
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  # Graphs. Prometheus and the dashboards in grafana/dashboards/ are set up automatically.
+  # https://raspberrypi.taild01a7f.ts.net:8447 (user admin, password in secrets/)
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: grafana
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      TZ: ${TZ}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SERVER_ROOT_URL: https://raspberrypi.taild01a7f.ts.net:8447/
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/node-exporter-full.json
+      # Only Prometheus is used: each other data source plugin is a ~20 MB background process.
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,grafana-advisor-app,grafana-exploretraces-app,grafana-lokiexplore-app,grafana-pyroscope-app,grafana-pyroscope-datasource,jaeger,loki,mssql,mysql,opentsdb,tempo,elasticsearch,grafana-postgresql-datasource,influxdb,stackdriver,zipkin,grafana-azure-monitor-datasource,graphite,parca,grafana-testdata-datasource
+    secrets: [grafana_admin_password]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - ./data/grafana:/var/lib/grafana
+
+networks:
+  # The home lab's network, so Homepage and Prometheus can reach uptime-kuma, pihole, ntfy by name.
+  homelab:
+    name: homelab_default
+    external: true
+
+secrets:
+  grafana_admin_password:
+    file: ./secrets/grafana-admin-password
+  # Shared with ~/homelab, not copied: one place to change them.
+  pihole_password:
+    file: ${HOMELAB_SECRETS}/pihole-admin-password
+  kuma_api_key:
+    file: ${HOMELAB_SECRETS}/kuma-api-key

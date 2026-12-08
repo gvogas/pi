@@ -1,0 +1,62 @@
+# Links open over Tailscale. siteMonitor/widget URLs are the Docker names on homelab_default.
+- Dashboard:
+    - Grafana:
+        icon: grafana.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8447
+        description: Graphs for the Pi and each container
+        siteMonitor: http://grafana:3000/api/health
+    - Prometheus:
+        icon: prometheus.svg
+        href: http://127.0.0.1:9090
+        description: Metrics database (on the Pi only)
+        widget:
+          type: prometheus
+          url: http://prometheus:9090
+
+- Network:
+    - Traffic watcher:
+        icon: mdi-lan-connect
+        href: https://raspberrypi.taild01a7f.ts.net:8449
+        description: Who on the Pi talks to what
+        siteMonitor: http://host.docker.internal:9101/healthz
+    - Traffic in Grafana:
+        icon: grafana.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8447/d/traffic-watcher
+        description: Traffic by container, destination and service
+
+- Home lab:
+    - Uptime Kuma:
+        icon: uptime-kuma.svg
+        href: https://raspberrypi.taild01a7f.ts.net
+        description: Monitors and alerts
+        siteMonitor: http://uptime-kuma:3001
+    - Pi-hole:
+        icon: pi-hole.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8444/admin
+        description: Ad-blocking DNS
+        widget:
+          type: pihole
+          url: http://pihole
+          version: 6
+          key: "{{HOMEPAGE_FILE_PIHOLE_PASSWORD}}"
+    - ntfy:
+        icon: ntfy.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8443
+        description: Push notifications
+        siteMonitor: http://ntfy/v1/health
+
+- Code:
+    - Forgejo:
+        icon: forgejo.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8448
+        description: Git server and CI (Actions on the Pi)
+        siteMonitor: http://host.docker.internal:3003/api/healthz
+
+- Home:
+    - Home Assistant:
+        icon: home-assistant.svg
+        href: https://raspberrypi.taild01a7f.ts.net:8445
+        description: Devices and automations
+    - Mosquitto:
+        icon: mosquitto.svg
+        description: MQTT broker, port 1883 (LAN + tailnet)
